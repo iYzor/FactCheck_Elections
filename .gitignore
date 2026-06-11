@@ -1,0 +1,11 @@
+# Ignorar ficheiros virtuais e chaves secretas
+.env
+venv/
+__pycache__/
+
+# Ignorar o banco de dados e o modelo (são pesados e mudam localmente)
+*.db
+*.pkl
+
+# Ignorar o CSV original se for muito grande
+datasetv4.csv

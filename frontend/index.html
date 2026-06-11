@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FactCheck Mobile</title>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .mobile-frame {
+            width: 100%;
+            max-width: 400px;
+            background: #ffffff;
+            min-height: 100vh;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: #1a73e8;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .content {
+            padding: 20px;
+            flex: 1;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        textarea:focus {
+            border-color: #1a73e8;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #1557b0;
+        }
+
+        button:disabled {
+            background: #b0cbec;
+            cursor: not-allowed;
+        }
+
+        .card {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 12px;
+            color: white;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .card.true {
+            background: #2e7d32;
+        }
+
+        .card.false {
+            background: #c62828;
+        }
+
+        .card.neutral {
+            background: #f9a825;
+            color: #222;
+        }
+
+        .card-header {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .card-verdict {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .card-meta {
+            font-size: 0.9rem;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+        }
+
+        .card-msg {
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+
+        .loading {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+            display: none;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="mobile-frame">
+
+    <div class="header">
+        🛡️ Fato ou Fake?
+    </div>
+
+    <div class="content">
+
+        <div class="input-group">
+            <textarea
+                id="afirmacaoInput"
+                placeholder="Digite a notícia ou afirmação que deseja verificar..."
+            ></textarea>
+        </div>
+
+        <button
+            id="btnVerificar"
+            type="button"
+        >
+            Verificar Agora
+        </button>
+
+        <div id="loading" class="loading">
+            ⏳ A consultar agências e IA...
+        </div>
+
+        <div id="resultadoCard" class="card">
+
+            <div id="cardHeader" class="card-header">
+                Origem
+            </div>
+
+            <div id="cardVerdict" class="card-verdict">
+                VEREDITO
+            </div>
+
+            <div id="cardMeta" class="card-meta">
+                Fonte / Confiança
+            </div>
+
+            <div id="cardMsg" class="card-msg">
+                Mensagem explicativa.
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+const API_URL = "http://127.0.0.1:5000/api/verificar";
+
+async function enviarVerificacao(e) {
+
+    // Impede reload da página
+    e.preventDefault();
+    e.stopPropagation();
+
+    const input = document.getElementById("afirmacaoInput");
+    const btn = document.getElementById("btnVerificar");
+    const loading = document.getElementById("loading");
+    const card = document.getElementById("resultadoCard");
+
+    const texto = input.value.trim();
+
+    if (!texto) {
+        alert("Por favor, digite alguma afirmação!");
+        return;
+    }
+
+    btn.disabled = true;
+
+    loading.style.display = "block";
+
+    // ESCONDE card antigo
+    card.style.display = "none";
+
+    try {
+
+        const resposta = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                afirmacao: texto
+            })
+        });
+
+        let dados;
+
+        try {
+
+            dados = await resposta.json();
+
+        } catch {
+
+            throw new Error(
+                "O servidor retornou uma resposta inválida."
+            );
+        }
+
+        if (!resposta.ok) {
+
+            throw new Error(
+                dados.erro || "Erro interno no servidor."
+            );
+        }
+
+        console.log("Resposta recebida:", dados);
+
+        formatarResultado(dados);
+
+    } catch (erro) {
+
+        console.error("Erro:", erro);
+
+        alert(
+            "Erro ao verificar:\n\n" + erro.message
+        );
+
+    } finally {
+
+        btn.disabled = false;
+
+        loading.style.display = "none";
+    }
+}
+
+function formatarResultado(dados) {
+
+    const card = document.getElementById("resultadoCard");
+
+    const cardHeader =
+        document.getElementById("cardHeader");
+
+    const cardVerdict =
+        document.getElementById("cardVerdict");
+
+    const cardMeta =
+        document.getElementById("cardMeta");
+
+    const cardMsg =
+        document.getElementById("cardMsg");
+
+    // RESET
+    card.className = "card";
+
+    // VERDADEIRO
+    if (Number(dados.veredito_numerico) === 1) {
+
+        card.classList.add("true");
+
+        cardVerdict.innerText =
+            "✅ VERDADEIRO";
+    }
+
+    // FALSO
+    else if (Number(dados.veredito_numerico) === 0) {
+
+        card.classList.add("false");
+
+        cardVerdict.innerText =
+            "❌ FALSO / ENGANOSO";
+    }
+
+    // OUTROS
+    else {
+
+        card.classList.add("neutral");
+
+        cardVerdict.innerText =
+            "📥 ENVIADO PARA ANÁLISE";
+    }
+
+    // GOOGLE API
+    if (dados.origem === "api_fact_check") {
+
+        cardHeader.innerText =
+            "Checagem Oficial (Google API)";
+
+        cardMeta.innerText =
+            "🏢 Fonte: " +
+            (dados.fonte || "Desconhecida");
+    }
+
+    // MACHINE LEARNING
+    else if (dados.origem === "ml_model") {
+
+        cardHeader.innerText =
+            "Estimativa por IA";
+
+        const conf =
+            Number(dados.confianca || 95);
+
+        cardMeta.innerText =
+            `🤖 Confiança: ${conf.toFixed(1)}%`;
+    }
+
+    // OUTROS
+    else {
+
+        cardHeader.innerText =
+            "Banco de análise";
+
+        cardMeta.innerText =
+            "📂 Aguardando validação";
+    }
+
+    // MENSAGEM
+    cardMsg.innerText =
+        dados.mensagem ||
+        "Nenhuma mensagem retornada.";
+
+    // MOSTRA CARD
+    card.style.display = "block";
+}
+
+// EVENTO DO BOTÃO
+document
+    .getElementById("btnVerificar")
+    .addEventListener("click", enviarVerificacao);
+
+</script>
+
+</body>
+</html>
