@@ -67,8 +67,22 @@ def treinar_modelo():
 
     # 3. Criação do Pipeline de NLP
     print("A treinar o modelo (TfidfVectorizer + LogisticRegression)...")
+    # Aumentar o min_df para ignorar termos muito raros que podem causar overfitting
+    # Usar stop_words em português para focar no conteúdo real
+    stopwords_pt = [
+        "que", "o", "a", "e", "do", "da", "de", "em", "um", "uma", "para", "é", "com", "não", "os", "as", "dos", "das", "no", "na", "por", "como", "se", "foi", "ao", "mais", "tem", "sobre", "diz"
+    ]
+    
+    # Usar max_df para ignorar palavras que aparecem em quase todos os documentos (viés)
+    # E min_df para ignorar termos muito raros
     modelo = make_pipeline(
-        TfidfVectorizer(ngram_range=(1, 2)), LogisticRegression()
+        TfidfVectorizer(
+            ngram_range=(1, 2), 
+            min_df=3, 
+            max_df=0.7,
+            stop_words=stopwords_pt
+        ), 
+        LogisticRegression(class_weight='balanced', C=0.5) # C menor para mais regularização
     )
 
     modelo.fit(X_train, y_train)

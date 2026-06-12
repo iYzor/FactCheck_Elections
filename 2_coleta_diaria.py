@@ -177,7 +177,8 @@ def coletar_fact_checks(keywords, ids_existentes):
             "pageSize": 50,
         }
         try:
-            response = requests.get(base_url, params=params)
+            # Adicionado timeout de 10 segundos para evitar travamentos
+            response = requests.get(base_url, params=params, timeout=10)
             if response.status_code == 200:
                 claims = response.json().get("claims", [])
                 for c in claims:
@@ -225,7 +226,8 @@ def coletar_noticias(keywords, ids_existentes):
             "sortBy": "publishedAt",
         }
         try:
-            response = requests.get(base_url, params=params)
+            # Adicionado timeout de 10 segundos para evitar travamentos
+            response = requests.get(base_url, params=params, timeout=10)
             articles = response.json().get("articles", [])
             for art in articles:
                 titulo = re.sub(r"[.!?]+$", "", str(art.get("title", "")).strip())
@@ -286,7 +288,8 @@ if __name__ == "__main__":
         "fraude eleitoral",
         "STF",
     ]
-    termos_busca = termos_fixos + termos_aprendidos
+    # Limitar a busca a no máximo 15 termos para evitar travamentos/lentidão
+    termos_busca = (termos_fixos + termos_aprendidos)[:15]
 
     print(f"Base consultada. Registos atuais: {len(ids_existentes)}.")
     print(
